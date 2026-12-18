@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quad — Campus Super-App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass {
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium shadow-lg transition-all whitespace-nowrap"></div>
+
+  <!-- MAIN APP (Always visible immediately — no forced login wall!) -->
+  <div id="main-app" class="max-w-lg mx-auto">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 glass px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-black text-base shrink-0">Q</div>
+        <div class="min-w-0">
+          <h2 id="header-title" class="font-bold text-base leading-tight truncate">College Feed</h2>
+          <p id="header-sub" class="text-[11px] text-slate-400 truncate">Live Campus Updates</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="shareQuad()" title="Share Quad" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+          Share
+        </button>
+        <button id="add-btn" onclick="openCreateModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold shadow-md transition">
+          + Post
+        </button>
+        <button id="header-profile-btn" onclick="switchTab('profile')" title="Profile" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm font-bold text-indigo-300 transition shrink-0">
+          👤
+        </button>
+      </div>
+    </header>
+
+    <!-- Subtle Guest/Login Strip (Hidden once signed in with a full account) -->
+    <div id="login-banner" class="hidden mx-4 mt-3 px-3.5 py-2.5 rounded-2xl bg-indigo-950/50 border border-indigo-500/30 flex items-center justify-between gap-2">
+      <p class="text-xs text-indigo-200">Browsing Quad live. Sign in to save your profile.</p>
+      <button onclick="openAuthModal('login')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold shrink-0">Login</button>
+    </div>
+
+    <!-- TAB 1: COLLEGE FEED -->
+    <section id="view-feed" class="p-4 space-y-3">
+      <div id="feed-list" class="space-y-3">
+        <div class="text-center py-12 text-slate-500 text-sm">Loading campus feed...</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXAM NOTES -->
+    <section id="view-notes" class="hidden p-4 space-y-3">
+      <input id="notes-search" oninput="renderNotes()" type="text" placeholder="Search subject, unit, or title..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm focus:outline-none focus:border-indigo-500" />
+      <div id="notes-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: LOCAL SHOPS (GROCERY, NOTEBOOK/STATIONERY, PRINT, FOOD) -->
+    <section id="view-shops" class="hidden p-4 space-y-3">
+      <input id="shops-search" oninput="renderShops()" type="text" placeholder="Search grocery, notebook, xerox, snacks..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm focus:outline-none focus:border-indigo-500" />
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button onclick="setShopFilter('All')" class="shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-indigo-600 text-white whitespace-nowrap" data-cat="All">All</button>
+        <button onclick="setShopFilter('Grocery')" class="shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Grocery">🥬 Grocery</button>
+        <button onclick="setShopFilter('Notebook & Stationery')" class="shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Notebook & Stationery">📓 Notebook & Stationery</button>
+        <button onclick="setShopFilter('Print & Xerox')" class="shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Print & Xerox">🖨️ Print & Xerox</button>
+        <button onclick="setShopFilter('Food & Tiffin')" class="shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Food & Tiffin">🍱 Food & Tiffin</button>
+      </div>
+      <div id="shops-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: CAMPUS OLX -->
+    <section id="view-olx" class="hidden p-4 space-y-3">
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button onclick="setOlxFilter('All')" class="olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-indigo-600 text-white whitespace-nowrap" data-cat="All">All</button>
+        <button onclick="setOlxFilter('Books')" class="olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Books">Books</button>
+        <button onclick="setOlxFilter('Electronics')" class="olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Electronics">Electronics</button>
+        <button onclick="setOlxFilter('Drafter/Lab')" class="olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Drafter/Lab">Drafter/Lab</button>
+        <button onclick="setOlxFilter('Other')" class="olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Other">Other</button>
+      </div>
+      <div id="olx-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 5: PG & ROOMMATE FINDER -->
+    <section id="view-pg" class="hidden p-4 space-y-3">
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button onclick="setPgFilter('All')" class="pg-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-indigo-600 text-white whitespace-nowrap" data-cat="All">All</button>
+        <button onclick="setPgFilter('Boys')" class="pg-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Boys">Boys</button>
+        <button onclick="setPgFilter('Girls')" class="pg-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Girls">Girls</button>
+        <button onclick="setPgFilter('Co-ed')" class="pg-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 whitespace-nowrap" data-cat="Co-ed">Co-ed</button>
+      </div>
+      <div id="pg-list" class="space-y-3"></div>
+    </section>
+
+    <!-- PROFILE VIEW (Accessible via top-right Profile icon) -->
+    <section id="view-profile" class="hidden p-4 space-y-4">
+      <!-- Shown when NOT signed in -->
+      <div id="profile-logged-out" class="glass rounded-2xl p-5 text-center space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-2xl font-black">Q</div>
+        <h3 class="font-bold text-lg">Join Your Campus on Quad</h3>
+        <p class="text-xs text-slate-400">Create a free student account to post updates, share notes, add local shops, sell items, and save your profile.</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="openAuthModal('login')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold">Login</button>
+          <button onclick="openAuthModal('signup')" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">Sign Up</button>
+        </div>
+      </div>
+
+      <!-- Shown when signed in -->
+      <div id="profile-logged-in" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center gap-3.5 mb-4">
+            <div id="profile-avatar" class="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center text-xl font-bold shrink-0">U</div>
+            <div class="min-w-0">
+              <h3 id="profile-name-display" class="font-bold text-lg truncate">Student</h3>
+              <p id="profile-email-display" class="text-xs text-slate-400 truncate">Guest User</p>
+              <span id="profile-college-display" class="inline-block mt-1 text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">Campus Member</span>
+            </div>
+          </div>
+
+          <div id="guest-upgrade-box" class="hidden mb-4 p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/30 flex items-center justify-between gap-2">
+            <span class="text-xs text-indigo-200">Using Guest mode. Create an account to keep your posts.</span>
+            <button onclick="openAuthModal('signup')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-xs font-semibold shrink-0">Sign Up</button>
+          </div>
+
+          <form onsubmit="saveProfile(event)" class="space-y-3 pt-3 border-t border-slate-800">
+            <label class="block text-xs text-slate-400">Display Name</label>
+            <input id="edit-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+            <label class="block text-xs text-slate-400">College / Branch / Year</label>
+            <input id="edit-college" type="text" placeholder="e.g. KCCITM • B.Tech CSE 1st Yr" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">Save Profile</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Compliance & Account Actions -->
+      <div class="glass rounded-2xl p-4 space-y-2.5">
+        <button onclick="shareQuad()" class="w-full text-left px-4 py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-sm flex justify-between items-center text-indigo-300 font-medium">
+          <span>Invite Friends to Quad</span>
+          <span>↗</span>
+        </button>
+        <button onclick="openTermsModal()" class="w-full text-left px-4 py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-sm flex justify-between items-center">
+          <span>Terms of Service & Safety Policy</span>
+          <span class="text-slate-500">→</span>
+        </button>
+        <button id="btn-logout" onclick="handleLogout()" class="hidden w-full text-left px-4 py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-sm text-amber-400 font-medium">
+          Logout
+        </button>
+        <button id="btn-delete-acc" onclick="openDeleteModal()" class="hidden w-full text-left px-4 py-3 rounded-xl bg-red-950/40 hover:bg-red-950/70 border border-red-900/50 text-sm text-red-400 font-medium">
+          Delete Account Permanently
+        </button>
+      </div>
+    </section>
+
+    <!-- BOTTOM NAV (5 Clean Core Tabs) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 glass border-t border-slate-800">
+      <div class="max-w-lg mx-auto grid grid-cols-5 py-2 px-1 text-center">
+        <button onclick="switchTab('feed')" class="nav-btn flex flex-col items-center gap-0.5 text-indigo-400" data-tab="feed">
+          <span class="text-lg">🏠</span><span class="text-[10px] font-medium">Feed</span>
+        </button>
+        <button onclick="switchTab('notes')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="notes">
+          <span class="text-lg">📚</span><span class="text-[10px] font-medium">Notes</span>
+        </button>
+        <button onclick="switchTab('shops')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="shops">
+          <span class="text-lg">🏪</span><span class="text-[10px] font-medium">Shops</span>
+        </button>
+        <button onclick="switchTab('olx')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="olx">
+          <span class="text-lg">🛒</span><span class="text-[10px] font-medium">OLX</span>
+        </button>
+        <button onclick="switchTab('pg')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="pg">
+          <span class="text-lg">🛏️</span><span class="text-[10px] font-medium">PG</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md glass rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-lg font-black">Q</div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight leading-tight">Sign in to Quad</h1>
+            <p id="auth-modal-reason" class="text-slate-400 text-xs">Post updates, share notes & interact</p>
+          </div>
+        </div>
+        <button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-900 rounded-xl mb-4">
+        <button id="tab-login" onclick="switchAuthMode('login')" class="py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white transition">Login</button>
+        <button id="tab-signup" onclick="switchAuthMode('signup')" class="py-2 rounded-lg text-sm font-semibold text-slate-400 transition">Sign Up</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-3">
+        <div id="signup-fields" class="hidden space-y-3">
+          <input id="auth-name" type="text" placeholder="Full Name (e.g. Prince Kumar)" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+          <input id="auth-college" type="text" placeholder="College & Branch (e.g. KCCITM • CSE 1st Yr)" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+        <input id="auth-email" type="email" required placeholder="College / Personal Email" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+        <input id="auth-password" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+        <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm shadow-lg transition">Login to Quad</button>
+      </form>
+
+      <div class="relative my-4 text-center">
+        <div class="border-t border-slate-800"></div>
+        <span class="bg-[#111827] px-3 text-xs text-slate-500 relative -top-2.5">OR</span>
+      </div>
+
+      <button onclick="handleGuestLogin()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-sm transition">
+        Continue as Guest
+      </button>
+
+      <p class="text-[11px] text-slate-500 text-center mt-4">
+        By continuing, you agree to Quad's
+        <button onclick="openTermsModal()" class="text-indigo-400 underline">Terms of Service</button>.
+      </p>
+    </div>
+  </div>
+
+  <!-- CREATE MODAL (Dynamic per Tab) -->
+  <div id="create-modal" class="fixed inset-0 z-40 hidden bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md glass rounded-3xl p-5 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="create-modal-title" class="font-bold text-base">Create</h3>
+        <button onclick="closeModal('create-modal')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="create-form" onsubmit="handleCreateSubmit(event)" class="space-y-3"></form>
+    </div>
+  </div>
+
+  <!-- REPORT MODAL -->
+  <div id="report-modal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm glass rounded-3xl p-5">
+      <h3 class="font-bold text-base text-red-400 mb-1">Report Content</h3>
+      <p class="text-xs text-slate-400 mb-3">Help keep Quad safe for students. Select a reason:</p>
+      <form onsubmit="submitReport(event)" class="space-y-3">
+        <select id="report-reason" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm">
+          <option value="Spam or Scam">Spam or Scam</option>
+          <option value="Fake Listing / Broken Link">Fake Listing / Broken Link</option>
+          <option value="Harassment or Hate Speech">Harassment or Hate Speech</option>
+          <option value="Inappropriate Content">Inappropriate Content</option>
+        </select>
+        <textarea id="report-details" rows="2" placeholder="Optional details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm"></textarea>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('report-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-sm">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-red-600 text-sm font-semibold">Submit Report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TERMS MODAL -->
+  <div id="terms-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass rounded-3xl p-5 max-h-[80vh] overflow-y-auto space-y-3 text-xs text-slate-300 leading-relaxed">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Terms of Service & Safety</h3>
+        <button onclick="closeModal('terms-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <p><strong>1. Campus Conduct:</strong> Quad is built for college students to share notes, updates, local shop info, used items, and PG leads. Hate speech, harassment, illegal items, or spam are strictly prohibited.</p>
+      <p><strong>2. Shops, OLX & PGs:</strong> Orders placed via WhatsApp/Call are directly between you and the shop or student. Always verify items and prices before paying. Quad is a community directory and does not process payments.</p>
+      <p><strong>3. Reporting & Moderation:</strong> Any student can report abusive posts or fake listings using the Report button. Reported items are logged for review and removal.</p>
+      <p><strong>4. Data & Deletion:</strong> Your profile and content are stored on Firebase. You can permanently delete your account anytime from the Profile section.</p>
+      <button onclick="closeModal('terms-modal')" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold mt-2">Got it</button>
+    </div>
+  </div>
+
+  <!-- DELETE ACCOUNT MODAL -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm glass rounded-3xl p-5 space-y-3">
+      <h3 class="font-bold text-base text-red-400">Delete Account?</h3>
+      <p class="text-xs text-slate-300">This will permanently remove your Quad profile and sign-in credentials. This action cannot be undone.</p>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('delete-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-sm">Cancel</button>
+        <button onclick="confirmDeleteAccount()" class="flex-1 py-2.5 rounded-xl bg-red-600 text-sm font-semibold">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE & APP LOGIC -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+      signInAnonymously, signOut, onAuthStateChanged, updateProfile, deleteUser
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, doc, setDoc, getDoc, deleteDoc,
+      updateDoc, onSnapshot, query, orderBy, serverTimestamp, arrayUnion, arrayRemove
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDL6Ax4YJYX9Tgbez1inPUrX2eFe8PCTF4",
+      authDomain: "quad-570e4.firebaseapp.com",
+      projectId: "quad-570e4",
+      storageBucket: "quad-570e4.firebasestorage.app",
+      messagingSenderId: "195064813137",
+      appId: "1:195064813137:web:336c1284fe02ac84d0ca70",
+      measurementId: "G-YJ6BXFHWBX"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let userProfile = { name: "Student", college: "Campus Member" };
+    let authMode = "login";
+    let currentTab = "feed";
+    let shopFilter = "All";
+    let olxFilter = "All";
+    let pgFilter = "All";
+    let unsubscribers = [];
+    let state = { posts: [], notes: [], shops: [], olx: [], pgs: [] };
+    let reportTarget = null;
+    let pendingAction = null;
+    let triedSilentGuest = false;
+
+    const esc = (str = "") => String(str)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+
+    const safeUrl = (url = "") => {
+      const trimmed = url.trim();
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
+    };
+
+    const formatTime = (ts) => {
+      if (!ts || !ts.toDate) return "Just now";
+      const d = ts.toDate();
+      return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " • " +
+             d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    };
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = `fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg whitespace-nowrap ${isError ? "bg-red-600" : "bg-indigo-600"}`;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 2800);
+    }
+
+    function bindAllCollections() {
+      unsubscribers.forEach(u => u());
+      unsubscribers = [];
+
+      const bindCollection = (colName, stateKey, renderFn) => {
+        const q = query(collection(db, colName), orderBy("createdAt", "desc"));
+        const unsub = onSnapshot(q, (snap) => {
+          state[stateKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderFn();
+        }, (err) => {
+          if (err.code === "permission-denied" && !auth.currentUser && !triedSilentGuest) {
+            triedSilentGuest = true;
+            signInAnonymously(auth).catch(() => {});
+          } else {
+            renderFn();
+          }
+        });
+        unsubscribers.push(unsub);
+      };
+
+      bindCollection("posts", "posts", renderFeed);
+      bindCollection("notes", "notes", renderNotes);
+      bindCollection("shops", "shops", renderShops);
+      bindCollection("olx", "olx", renderOlx);
+      bindCollection("pgs", "pgs", renderPgs);
+    }
+
+    // Load all campus data immediately on open — no login wall!
+    bindAllCollections();
+
+    function requireAuth(reason, actionFn) {
+      if (currentUser) {
+        actionFn();
+        return;
+      }
+      pendingAction = actionFn;
+      document.getElementById("auth-modal-reason").textContent = reason || "Login or continue as Guest to interact";
+      openAuthModal("login");
+    }
+
+    window.openAuthModal = (mode = "login") => {
+      switchAuthMode(mode);
+      document.getElementById("auth-modal").classList.remove("hidden");
+    };
+
+    window.switchAuthMode = (mode) => {
+      authMode = mode;
+      const isSignup = mode === "signup";
+      document.getElementById("signup-fields").classList.toggle("hidden", !isSignup);
+      document.getElementById("auth-name").required = isSignup;
+      document.getElementById("auth-submit-btn").textContent = isSignup ? "Create Quad Account" : "Login to Quad";
+      document.getElementById("tab-login").className = `py-2 rounded-lg text-sm font-semibold transition ${!isSignup ? "bg-indigo-600 text-white" : "text-slate-400"}`;
+      document.getElementById("tab-signup").className = `py-2 rounded-lg text-sm font-semibold transition ${isSignup ? "bg-indigo-600 text-white" : "text-slate-400"}`;
+    };
+
+    window.handleAuth = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const name = document.getElementById("auth-name").value.trim() || "Student";
+      const college = document.getElementById("auth-college").value.trim() || "Campus Member";
+      try {
+        if (authMode === "signup") {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(cred.user, { displayName: name });
+          await setDoc(doc(db, "users", cred.user.uid), { name, college, email, createdAt: serverTimestamp() });
+          showToast("Welcome to Quad!");
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast("Logged in!");
+        }
+        closeModal("auth-modal");
+      } catch (err) {
+        showToast(err.message.replace("Firebase: ", ""), true);
+      }
+    };
+
+    window.handleGuestLogin = async () => {
+      try {
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+        closeModal("auth-modal");
+        showToast("Continuing as Guest!");
+      } catch (err) {
+        showToast(err.message.replace("Firebase: ", ""), true);
+      }
+    };
+
+    window.handleLogout = async () => {
+      await signOut(auth);
+      showToast("Logged out");
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+
+      if (!user) {
+        userProfile = { name: "Student", college: "Campus Member" };
+        updateProfileUI();
+        renderFeed(); renderNotes(); renderShops(); renderOlx(); renderPgs();
+        return;
+      }
+
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) {
+          userProfile = snap.data();
+        } else {
+          userProfile = {
+            name: user.displayName || (user.isAnonymous ? "Guest Student" : user.email.split("@")[0]),
+            college: "Campus Member"
+          };
+        }
+      } catch {
+        userProfile = { name: user.displayName || "Student", college: "Campus Member" };
+      }
+
+      updateProfileUI();
+      bindAllCollections();
+
+      if (pendingAction) {
+        const fn = pendingAction;
+        pendingAction = null;
+        fn();
+      }
+    });
+
+    function updateProfileUI() {
+      const isSignedIn = Boolean(currentUser);
+      const isGuest = Boolean(currentUser && currentUser.isAnonymous);
+      const headerBtn = document.getElementById("header-profile-btn");
+
+      document.getElementById("login-banner").classList.toggle("hidden", isSignedIn && !isGuest);
+      document.getElementById("profile-logged-out").classList.toggle("hidden", isSignedIn);
+      document.getElementById("profile-logged-in").classList.toggle("hidden", !isSignedIn);
+      document.getElementById("guest-upgrade-box").classList.toggle("hidden", !isGuest);
+      document.getElementById("btn-logout").classList.toggle("hidden", !isSignedIn);
+      document.getElementById("btn-delete-acc").classList.toggle("hidden", !isSignedIn);
+
+      if (!isSignedIn) {
+        headerBtn.textContent = "👤";
+        return;
+      }
+
+      const name = userProfile.name || "Student";
+      const initial = name.charAt(0).toUpperCase();
+      headerBtn.textContent = isGuest ? "👤" : initial;
+      document.getElementById("profile-avatar").textContent = initial;
+      document.getElementById("profile-name-display").textContent = name;
+      document.getElementById("profile-email-display").textContent = isGuest ? "Guest Session" : (currentUser.email || "");
+      document.getElementById("profile-college-display").textContent = userProfile.college || "Campus Member";
+      document.getElementById("edit-name").value = name;
+      document.getElementById("edit-college").value = userProfile.college || "";
+    }
+
+    window.saveProfile = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return openAuthModal("login");
+      const name = document.getElementById("edit-name").value.trim();
+      const college = document.getElementById("edit-college").value.trim() || "Campus Member";
+      try {
+        await setDoc(doc(db, "users", currentUser.uid), {
+          name, college, email: currentUser.email || "guest", updatedAt: serverTimestamp()
+        }, { merge: true });
+        userProfile = { ...userProfile, name, college };
+        updateProfileUI();
+        showToast("Profile updated!");
+      } catch {
+        showToast("Failed to save profile", true);
+      }
+    };
+
+    window.shareQuad = async (customText) => {
+      const url = window.location.href;
+      const text = customText || "Check out Quad — Campus Notes, Local Grocery & Stationery Shops, OLX & PG Finder:";
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "Quad — Campus Super-App", text, url });
+          return;
+        } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        showToast("Link copied! Paste in WhatsApp group");
+      } catch {
+        showToast("Copy URL from browser bar to share");
+      }
+    };
+
+    window.shareNoteById = (noteId) => {
+      const n = state.notes.find(item => item.id === noteId);
+      if (!n) return shareQuad();
+      shareQuad(`Notes on Quad: ${n.title} (${n.subject})`);
+    };
+
+    const tabMeta = {
+      feed: { title: "College Feed", sub: "Live Campus Updates", btn: "+ Post" },
+      notes: { title: "Exam Notes Hub", sub: "PDFs, PYQs & Study Guides", btn: "+ Note" },
+      shops: { title: "Campus Shops", sub: "Grocery, Notebooks & Print Near You", btn: "+ Shop" },
+      olx: { title: "Campus OLX", sub: "Buy & Sell on Campus", btn: "+ Sell" },
+      pg: { title: "PG & Roommates", sub: "Verified Stays Near College", btn: "+ PG" },
+      profile: { title: "My Profile", sub: "Account & Safety", btn: "" }
+    };
+
+    window.switchTab = (tab) => {
+      currentTab = tab;
+      ["feed", "notes", "shops", "olx", "pg", "profile"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle("text-indigo-400", active);
+        btn.classList.toggle("text-slate-400", !active);
+      });
+      const profileBtn = document.getElementById("header-profile-btn");
+      profileBtn.classList.toggle("border-indigo-500", tab === "profile");
+      profileBtn.classList.toggle("border-slate-700", tab !== "profile");
+
+      document.getElementById("header-title").textContent = tabMeta[tab].title;
+      document.getElementById("header-sub").textContent = tabMeta[tab].sub;
+      const addBtn = document.getElementById("add-btn");
+      if (tabMeta[tab].btn) {
+        addBtn.textContent = tabMeta[tab].btn;
+        addBtn.classList.remove("hidden");
+      } else {
+        addBtn.classList.add("hidden");
+      }
+    };
+
+    function renderFeed() {
+      const box = document.getElementById("feed-list");
+      const uid = currentUser ? currentUser.uid : null;
+      if (!state.posts.length) {
+        box.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No campus posts yet. Tap <b>+ Post</b> to share the first update!</div>`;
+        return;
+      }
+      box.innerHTML = state.posts.map(p => {
+        const liked = uid ? (p.likes || []).includes(uid) : false;
+        const isOwner = uid && p.uid === uid;
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="font-semibold text-sm">${esc(p.authorName)}</div>
+                <div class="text-[11px] text-slate-400">${esc(p.authorCollege || "")} • ${formatTime(p.createdAt)}</div>
+              </div>
+              <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium shrink-0">${esc(p.tag || "General")}</span>
+            </div>
+            <p class="text-sm text-slate-200 whitespace-pre-line leading-relaxed">${esc(p.content)}</p>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+              <button onclick="toggleLike('${p.id}', ${liked})" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${liked ? "bg-pink-500/20 text-pink-400" : "bg-slate-800/80 text-slate-300"}">
+                ${liked ? "❤️" : "🤍"} ${(p.likes || []).length}
+              </button>
+              <div class="flex gap-3">
+                ${isOwner ? `<button onclick="deleteItem('posts','${p.id}')" class="text-red-400">Delete</button>` : ""}
+                <button onclick="openReport('posts','${p.id}')" class="text-slate-400 hover:text-red-400">🚩 Report</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    window.renderNotes = () => {
+      const box = document.getElementById("notes-list");
+      const uid = currentUser ? currentUser.uid : null;
+      const q = (document.getElementById("notes-search").value || "").toLowerCase();
+      const filtered = state.notes.filter(n =>
+        (n.title || "").toLowerCase().includes(q) || (n.subject || "").toLowerCase().includes(q)
+      );
+      if (!filtered.length) {
+        box.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No notes found. Tap <b>+ Note</b> to share a PDF or Drive link!</div>`;
+        return;
+      }
+      box.innerHTML = filtered.map(n => {
+        const isOwner = uid && n.uid === uid;
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-medium">${esc(n.subject)} • ${esc(n.semester)}</span>
+                <h4 class="font-semibold text-sm mt-1.5">${esc(n.title)}</h4>
+              </div>
+              <a href="${esc(safeUrl(n.pdfUrl))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-xs font-semibold whitespace-nowrap">Open PDF</a>
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
+              <span>By ${esc(n.authorName)}</span>
+              <div class="flex gap-3">
+                <button onclick="shareNoteById('${n.id}')" class="text-indigo-400">Share</button>
+                ${isOwner ? `<button onclick="deleteItem('notes','${n.id}')" class="text-red-400">Delete</button>` : ""}
+                <button onclick="openReport('notes','${n.id}')" class="hover:text-red-400">🚩 Report</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    };
+
+    window.setShopFilter = (cat) => {
+      shopFilter = cat;
+      document.querySelectorAll(".shop-chip").forEach(c => {
+        const active = c.dataset.cat === cat;
+        c.className = `shop-chip px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${active ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      });
+      renderShops();
+    };
+
+    window.renderShops = () => {
+      const box = document.getElementById("shops-list");
+      const uid = currentUser ? currentUser.uid : null;
+      const q = (document.getElementById("shops-search").value || "").toLowerCase();
+      const list = state.shops.filter(s => {
+        const matchCat = shopFilter === "All" || s.category === shopFilter;
+        const matchQ = !q ||
+          (s.name || "").toLowerCase().includes(q) ||
+          (s.items || "").toLowerCase().includes(q) ||
+          (s.location || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No local shops added yet. Tap <b>+ Shop</b> to list nearby Grocery, Notebook, or Xerox shops!</div>`;
+        return;
+      }
+      const badgeStyles = {
+        "Grocery": "bg-emerald-500/20 text-emerald-300",
+        "Notebook & Stationery": "bg-amber-500/20 text-amber-300",
+        "Print & Xerox": "bg-sky-500/20 text-sky-300",
+        "Food & Tiffin": "bg-rose-500/20 text-rose-300"
+      };
+      box.innerHTML = list.map(s => {
+        const isOwner = uid && s.uid === uid;
+        const phone = (s.contact || "").replace(/\D/g, "");
+        const waMsg = encodeURIComponent(`Hi ${s.name}, I found your shop on Quad Campus App. I want to ask/order: `);
+        const catCls = badgeStyles[s.category] || "bg-indigo-500/20 text-indigo-300";
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] px-2 py-0.5 rounded-md font-medium ${catCls}">${esc(s.category)}</span>
+                  ${s.delivery ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold">🛵 PG/Hostel Delivery</span>` : ""}
+                </div>
+                <h4 class="font-bold text-base mt-1.5">${esc(s.name)}</h4>
+                <p class="text-xs text-slate-400">📍 ${esc(s.location)}${s.timings ? ` • 🕒 ${esc(s.timings)}` : ""}</p>
+              </div>
+            </div>
+            ${s.items ? `<p class="text-xs text-slate-300 bg-slate-900/70 rounded-xl px-3 py-2 border border-slate-800/80">${esc(s.items)}</p>` : ""}
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800/80 text-xs">
+              <span class="text-slate-400 text-[11px]">Added by ${esc(s.authorName)}</span>
+              <div class="flex items-center gap-2">
+                ${phone ? `<a href="https://wa.me/91${phone}?text=${waMsg}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs">WhatsApp</a>` : ""}
+                ${phone ? `<a href="tel:${phone}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold text-xs">Call</a>` : ""}
+                ${isOwner ? `<button onclick="deleteItem('shops','${s.id}')" class="text-red-400">Delete</button>` : ""}
+                <button onclick="openReport('shops','${s.id}')" class="text-slate-400">🚩</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    };
+
+    window.setOlxFilter = (cat) => {
+      olxFilter = cat;
+      document.querySelectorAll(".olx-chip").forEach(c => {
+        const active = c.dataset.cat === cat;
+        c.className = `olx-chip px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${active ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      });
+      renderOlx();
+    };
+
+    function renderOlx() {
+      const box = document.getElementById("olx-list");
+      const uid = currentUser ? currentUser.uid : null;
+      const list = olxFilter === "All" ? state.olx : state.olx.filter(i => i.category === olxFilter);
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No items listed yet. Tap <b>+ Sell</b> to post books, drafters, or gadgets!</div>`;
+        return;
+      }
+      box.innerHTML = list.map(i => {
+        const isOwner = uid && i.uid === uid;
+        const phone = (i.contact || "").replace(/\D/g, "");
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-medium">${esc(i.category)} • ${esc(i.condition)}</span>
+                <h4 class="font-bold text-base mt-1">${esc(i.title)}</h4>
+              </div>
+              <div class="text-lg font-extrabold text-emerald-400 shrink-0">₹${esc(i.price)}</div>
+            </div>
+            <p class="text-xs text-slate-300">${esc(i.description || "")}</p>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800/80 text-xs">
+              <span class="text-slate-400 text-[11px]">Seller: ${esc(i.authorName)}</span>
+              <div class="flex items-center gap-2.5">
+                ${phone ? `<a href="https://wa.me/91${phone}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs">WhatsApp</a>` : ""}
+                ${isOwner ? `<button onclick="deleteItem('olx','${i.id}')" class="text-red-400">Delete</button>` : ""}
+                <button onclick="openReport('olx','${i.id}')" class="text-slate-400">🚩</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    window.setPgFilter = (cat) => {
+      pgFilter = cat;
+      document.querySelectorAll(".pg-chip").forEach(c => {
+        const active = c.dataset.cat === cat;
+        c.className = `pg-chip px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${active ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      });
+      renderPgs();
+    };
+
+    function renderPgs() {
+      const box = document.getElementById("pg-list");
+      const uid = currentUser ? currentUser.uid : null;
+      const list = pgFilter === "All" ? state.pgs : state.pgs.filter(p => p.gender === pgFilter);
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No PG or roommate listings yet. Tap <b>+ PG</b> to add one!</div>`;
+        return;
+      }
+      box.innerHTML = list.map(p => {
+        const isOwner = uid && p.uid === uid;
+        const phone = (p.contact || "").replace(/\D/g, "");
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-300 font-medium">${esc(p.gender)}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-medium">${esc(p.listingType)}</span>
+                  ${p.verified ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold">✓ Student Verified</span>` : ""}
+                </div>
+                <h4 class="font-bold text-base mt-1.5">${esc(p.title)}</h4>
+                <p class="text-xs text-slate-400">📍 ${esc(p.location)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-base font-extrabold text-emerald-400">₹${esc(p.rent)}</div>
+                <div class="text-[10px] text-slate-400">/month</div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-300">${esc(p.amenities || "")}</p>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800/80 text-xs">
+              <span class="text-slate-400 text-[11px]">Posted by ${esc(p.authorName)}</span>
+              <div class="flex items-center gap-2.5">
+                ${phone ? `<a href="tel:${phone}" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold text-xs">Call</a>` : ""}
+                ${isOwner ? `<button onclick="deleteItem('pgs','${p.id}')" class="text-red-400">Delete</button>` : ""}
+                <button onclick="openReport('pgs','${p.id}')" class="text-slate-400">🚩</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    window.toggleLike = (postId, alreadyLiked) => {
+      requireAuth("Login or continue as Guest to like posts", async () => {
+        try {
+          await updateDoc(doc(db, "posts", postId), {
+            likes: alreadyLiked ? arrayRemove(currentUser.uid) : arrayUnion(currentUser.uid)
+          });
+        } catch {
+          showToast("Could not update like", true);
+        }
+      });
+    };
+
+    window.deleteItem = async (col, id) => {
+      if (!currentUser || !confirm("Delete this item?")) return;
+      try {
+        await deleteDoc(doc(db, col, id));
+        showToast("Deleted");
+      } catch {
+        showToast("Delete failed", true);
+      }
+    };
+
+    window.openCreateModal = () => {
+      requireAuth("Login or continue as Guest to post on Quad", () => {
+        const form = document.getElementById("create-form");
+        const title = document.getElementById("create-modal-title");
+        const inputCls = "w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500";
+
+        if (currentTab === "feed") {
+          title.textContent = "New Campus Post";
+          form.innerHTML = `
+            <select id="f-tag" class="${inputCls}">
+              <option>General</option><option>Exam Doubt</option><option>Event / Hackathon</option><option>Meme</option>
+            </select>
+            <textarea id="f-content" rows="4" required placeholder="What's happening on campus?" class="${inputCls}"></textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 font-semibold text-sm">Publish Post</button>`;
+        } else if (currentTab === "notes") {
+          title.textContent = "Share Exam Notes (PDF Link)";
+          form.innerHTML = `
+            <input id="n-title" required placeholder="Title (e.g. PPS Unit 1-5 Important Questions)" class="${inputCls}" />
+            <input id="n-subject" required placeholder="Subject (e.g. PPS, Maths, ECE, Chemistry)" class="${inputCls}" />
+            <input id="n-sem" required placeholder="Semester / Year (e.g. 1st Sem)" class="${inputCls}" />
+            <input id="n-url" required placeholder="Google Drive / PDF Link (https://...)" class="${inputCls}" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 font-semibold text-sm">Upload Note Link</button>`;
+        } else if (currentTab === "shops") {
+          title.textContent = "Add Nearby Shop";
+          form.innerHTML = `
+            <input id="s-name" required placeholder="Shop Name (e.g. Gupta Stationery / Sharma Mart)" class="${inputCls}" />
+            <select id="s-cat" class="${inputCls}">
+              <option>Grocery</option>
+              <option>Notebook & Stationery</option>
+              <option>Print & Xerox</option>
+              <option>Food & Tiffin</option>
+            </select>
+            <input id="s-loc" required placeholder="Location / Gate (e.g. Near College Gate 2, KP-III)" class="${inputCls}" />
+            <input id="s-contact" type="tel" required placeholder="10-digit WhatsApp / Phone Number" class="${inputCls}" />
+            <input id="s-timings" placeholder="Timings (e.g. 8 AM - 10 PM)" class="${inputCls}" />
+            <textarea id="s-items" rows="2" placeholder="Popular items / rates (e.g. Notebooks, Lab files, ₹1 printout, Maggi, Milk)" class="${inputCls}"></textarea>
+            <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
+              <input id="s-delivery" type="checkbox" class="accent-indigo-500" /> Delivers to nearby PGs / Hostels
+            </label>
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 font-semibold text-sm">Add Shop</button>`;
+        } else if (currentTab === "olx") {
+          title.textContent = "Sell Item on Campus OLX";
+          form.innerHTML = `
+            <input id="o-title" required placeholder="Item Name (e.g. Mini Drafter + Sheet Holder)" class="${inputCls}" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="o-price" type="number" required placeholder="Price (₹)" class="${inputCls}" />
+              <select id="o-cat" class="${inputCls}">
+                <option>Books</option><option>Electronics</option><option>Drafter/Lab</option><option>Other</option>
+              </select>
+            </div>
+            <input id="o-cond" required placeholder="Condition (e.g. Almost New, Used 1 Sem)" class="${inputCls}" />
+            <input id="o-contact" type="tel" required placeholder="10-digit WhatsApp Number" class="${inputCls}" />
+            <textarea id="o-desc" rows="2" placeholder="Short description..." class="${inputCls}"></textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 font-semibold text-sm">Post Listing</button>`;
+        } else if (currentTab === "pg") {
+          title.textContent = "Add PG / Roommate Listing";
+          form.innerHTML = `
+            <input id="p-title" required placeholder="PG Name or Need Roommate (e.g. Sharma Boys PG)" class="${inputCls}" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="p-gender" class="${inputCls}"><option>Boys</option><option>Girls</option><option>Co-ed</option></select>
+              <select id="p-type" class="${inputCls}"><option>PG / Hostel</option><option>Roommate Needed</option><option>Flat</option></select>
+            </div>
+            <input id="p-rent" type="number" required placeholder="Monthly Rent (₹)" class="${inputCls}" />
+            <input id="p-loc" required placeholder="Location (e.g. Knowledge Park III, Alpha 1)" class="${inputCls}" />
+            <input id="p-contact" type="tel" required placeholder="10-digit Contact Number" class="${inputCls}" />
+            <input id="p-amenities" placeholder="Amenities (WiFi, AC, 3 Meals, Laundry)" class="${inputCls}" />
+            <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
+              <input id="p-verified" type="checkbox" class="accent-indigo-500" /> I personally visited / stay here (Student Verified)
+            </label>
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 font-semibold text-sm">Publish Listing</button>`;
+        }
+        document.getElementById("create-modal").classList.remove("hidden");
+      });
+    };
+
+    window.handleCreateSubmit = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return openAuthModal("login");
+      const base = {
+        uid: currentUser.uid,
+        authorName: userProfile.name || "Student",
+        authorCollege: userProfile.college || "Campus Member",
+        createdAt: serverTimestamp()
+      };
+      try {
+        if (currentTab === "feed") {
+          await addDoc(collection(db, "posts"), {
+            ...base,
+            tag: document.getElementById("f-tag").value,
+            content: document.getElementById("f-content").value.trim(),
+            likes: []
+          });
+        } else if (currentTab === "notes") {
+          await addDoc(collection(db, "notes"), {
+            ...base,
+            title: document.getElementById("n-title").value.trim(),
+            subject: document.getElementById("n-subject").value.trim(),
+            semester: document.getElementById("n-sem").value.trim(),
+            pdfUrl: document.getElementById("n-url").value.trim()
+          });
+        } else if (currentTab === "shops") {
+          await addDoc(collection(db, "shops"), {
+            ...base,
+            name: document.getElementById("s-name").value.trim(),
+            category: document.getElementById("s-cat").value,
+            location: document.getElementById("s-loc").value.trim(),
+            contact: document.getElementById("s-contact").value.trim(),
+            timings: document.getElementById("s-timings").value.trim(),
+            items: document.getElementById("s-items").value.trim(),
+            delivery: document.getElementById("s-delivery").checked
+          });
+        } else if (currentTab === "olx") {
+          await addDoc(collection(db, "olx"), {
+            ...base,
+            title: document.getElementById("o-title").value.trim(),
+            price: document.getElementById("o-price").value.trim(),
+            category: document.getElementById("o-cat").value,
+            condition: document.getElementById("o-cond").value.trim(),
+            contact: document.getElementById("o-contact").value.trim(),
+            description: document.getElementById("o-desc").value.trim()
+          });
+        } else if (currentTab === "pg") {
+          await addDoc(collection(db, "pgs"), {
+            ...base,
+            title: document.getElementById("p-title").value.trim(),
+            gender: document.getElementById("p-gender").value,
+            listingType: document.getElementById("p-type").value,
+            rent: document.getElementById("p-rent").value.trim(),
+            location: document.getElementById("p-loc").value.trim(),
+            contact: document.getElementById("p-contact").value.trim(),
+            amenities: document.getElementById("p-amenities").value.trim(),
+            verified: document.getElementById("p-verified").checked
+          });
+        }
+        closeModal("create-modal");
+        showToast("Published live!");
+      } catch (err) {
+        showToast("Error saving: " + err.message, true);
+      }
+    };
+
+    window.openReport = (col, id) => {
+      requireAuth("Login or continue as Guest to report content", () => {
+        reportTarget = { col, id };
+        document.getElementById("report-details").value = "";
+        document.getElementById("report-modal").classList.remove("hidden");
+      });
+    };
+
+    window.submitReport = async (e) => {
+      e.preventDefault();
+      if (!reportTarget || !currentUser) return;
+      try {
+        await addDoc(collection(db, "reports"), {
+          targetCollection: reportTarget.col,
+          targetId: reportTarget.id,
+          reason: document.getElementById("report-reason").value,
+          details: document.getElementById("report-details").value.trim(),
+          reportedBy: currentUser.uid,
+          createdAt: serverTimestamp()
+        });
+        closeModal("report-modal");
+        showToast("Report submitted. Thank you!");
+      } catch {
+        showToast("Could not submit report", true);
+      }
+    };
+
+    window.openTermsModal = () => document.getElementById("terms-modal").classList.remove("hidden");
+    window.openDeleteModal = () => document.getElementById("delete-modal").classList.remove("hidden");
+    window.closeModal = (id) => document.getElementById(id).classList.add("hidden");
+
+    window.confirmDeleteAccount = async () => {
+      if (!currentUser) return;
+      try {
+        const uid = currentUser.uid;
+        await deleteDoc(doc(db, "users", uid)).catch(() => {});
+        await deleteUser(currentUser);
+        closeModal("delete-modal");
+        showToast("Account deleted permanently");
+      } catch (err) {
+        closeModal("delete-modal");
+        if (err.code === "auth/requires-recent-login") {
+          showToast("Please logout & login again to delete account", true);
+        } else {
+          showToast(err.message.replace("Firebase: ", ""), true);
+        }
+      }
+    };
+  </script>
+</body>
+</html>
