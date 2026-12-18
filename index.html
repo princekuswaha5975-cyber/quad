@@ -33,8 +33,8 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-black text-base shrink-0">Q</div>
         <div class="min-w-0">
-          <h2 id="header-title" class="font-bold text-base leading-tight truncate">College Feed</h2>
-          <p id="header-sub" class="text-[11px] text-slate-400 truncate">Live Campus Updates</p>
+          <h2 id="header-title" class="font-bold text-base leading-tight truncate">Exam Notes Hub</h2>
+          <p id="header-sub" class="text-[11px] text-slate-400 truncate">PDFs, PYQs & Study Guides</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -42,7 +42,7 @@
           ↗
         </button>
         <button id="add-btn" onclick="openCreateModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold shadow-md transition whitespace-nowrap">
-          + Post
+          + Note
         </button>
         <button id="header-profile-btn" onclick="switchTab('profile')" title="Profile" aria-label="Profile" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm font-bold text-indigo-300 transition shrink-0">
           👤
@@ -57,14 +57,14 @@
     </div>
 
     <!-- TAB 1: COLLEGE FEED -->
-    <section id="view-feed" class="p-4 space-y-3">
+    <section id="view-feed" class="hidden p-4 space-y-3">
       <div id="feed-list" class="space-y-3">
         <div class="text-center py-12 text-slate-500 text-sm">Loading campus feed...</div>
       </div>
     </section>
 
     <!-- TAB 2: EXAM NOTES -->
-    <section id="view-notes" class="hidden p-4 space-y-3">
+    <section id="view-notes" class="p-4 space-y-3">
       <input id="notes-search" oninput="renderNotes()" type="text" placeholder="Search subject, unit, or title..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm focus:outline-none focus:border-indigo-500" />
       <div id="notes-list" class="space-y-3"></div>
     </section>
@@ -167,11 +167,11 @@
     <!-- BOTTOM NAV (5 Clean Core Tabs) -->
     <nav class="fixed bottom-0 left-0 right-0 z-30 glass border-t border-slate-800">
       <div class="max-w-lg mx-auto grid grid-cols-5 py-2 px-1 text-center">
-        <button onclick="switchTab('feed')" class="nav-btn flex flex-col items-center gap-0.5 text-indigo-400" data-tab="feed">
-          <span class="text-lg">🏠</span><span class="text-[10px] font-medium">Feed</span>
-        </button>
-        <button onclick="switchTab('notes')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="notes">
+        <button onclick="switchTab('notes')" class="nav-btn flex flex-col items-center gap-0.5 text-indigo-400" data-tab="notes">
           <span class="text-lg">📚</span><span class="text-[10px] font-medium">Notes</span>
+        </button>
+        <button onclick="switchTab('feed')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="feed">
+          <span class="text-lg">🏠</span><span class="text-[10px] font-medium">Feed</span>
         </button>
         <button onclick="switchTab('shops')" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400" data-tab="shops">
           <span class="text-lg">🏪</span><span class="text-[10px] font-medium">Shops</span>
@@ -319,7 +319,7 @@
     let currentUser = null;
     let userProfile = { name: "Student", college: "Campus Member" };
     let authMode = "login";
-    let currentTab = "feed";
+    let currentTab = "notes";
     let shopFilter = "All";
     let olxFilter = "All";
     let pgFilter = "All";
